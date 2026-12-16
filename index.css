@@ -1536,3 +1536,288 @@ html {
     margin: 0 !important;
     padding: 0 !important;
 }
+
+/* ===============================================
+   PROMPT PATHS — trilhas visuais de prompts
+   =============================================== */
+
+.prompt-path-surface {
+    background:
+        radial-gradient(circle at 10% 0%, rgba(168, 85, 247, 0.11), transparent 38%),
+        radial-gradient(circle at 92% 12%, rgba(34, 211, 238, 0.08), transparent 34%),
+        linear-gradient(150deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.94));
+}
+
+.theme-amoled .prompt-path-surface {
+    background:
+        radial-gradient(circle at 10% 0%, rgba(168, 85, 247, 0.10), transparent 36%),
+        radial-gradient(circle at 92% 12%, rgba(34, 211, 238, 0.07), transparent 32%),
+        linear-gradient(150deg, #08080b, #020203);
+}
+
+.prompt-path-dots {
+    background-image: radial-gradient(rgba(148, 163, 184, 0.18) 1px, transparent 1px);
+    background-size: 18px 18px;
+    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 88%);
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 88%);
+}
+
+.prompt-path-stage {
+    background:
+        radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.12), transparent 46%),
+        linear-gradient(180deg, rgba(2, 6, 23, 0.8), rgba(15, 23, 42, 0.45));
+}
+
+.theme-amoled .prompt-path-stage {
+    background:
+        radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.12), transparent 44%),
+        linear-gradient(180deg, #030305, #060608);
+}
+
+.prompt-path-cta-surface {
+    background:
+        radial-gradient(circle at 8% 20%, rgba(168, 85, 247, 0.12), transparent 35%),
+        radial-gradient(circle at 92% 80%, rgba(34, 211, 238, 0.10), transparent 38%),
+        linear-gradient(135deg, rgba(30, 41, 59, 0.55), rgba(2, 6, 23, 0.65));
+}
+
+.theme-amoled .prompt-path-cta-surface {
+    background:
+        radial-gradient(circle at 8% 20%, rgba(168, 85, 247, 0.10), transparent 35%),
+        radial-gradient(circle at 92% 80%, rgba(34, 211, 238, 0.08), transparent 38%),
+        linear-gradient(135deg, #07070a, #020203);
+}
+
+.prompt-path-card {
+    position: relative;
+    background:
+        radial-gradient(circle at 100% 0%, rgba(139, 92, 246, 0.10), transparent 38%),
+        linear-gradient(155deg, rgba(30, 41, 59, 0.88) 0%, rgba(15, 23, 42, 0.92) 58%, rgba(2, 6, 23, 0.96) 100%);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.prompt-path-card:hover {
+    border-color: rgba(168, 85, 247, 0.45);
+    box-shadow: 0 20px 45px -24px rgba(88, 28, 135, 0.65);
+    transform: translateY(-2px);
+}
+
+.theme-amoled .prompt-path-card {
+    background:
+        radial-gradient(circle at 100% 0%, rgba(139, 92, 246, 0.10), transparent 38%),
+        linear-gradient(155deg, #0b0b0f 0%, #050507 60%, #020203 100%);
+}
+
+.prompt-path-empty {
+    background:
+        radial-gradient(circle at 8% 30%, rgba(168, 85, 247, 0.13), transparent 36%),
+        radial-gradient(circle at 94% 74%, rgba(34, 211, 238, 0.10), transparent 38%),
+        linear-gradient(135deg, rgba(15, 23, 42, 0.55), rgba(2, 6, 23, 0.45));
+}
+
+.theme-amoled .prompt-path-empty {
+    background:
+        radial-gradient(circle at 8% 30%, rgba(168, 85, 247, 0.12), transparent 36%),
+        radial-gradient(circle at 94% 74%, rgba(34, 211, 238, 0.08), transparent 38%),
+        linear-gradient(135deg, #060609, #020203);
+}
+
+.prompt-path-step {
+    animation: promptPathFadeIn 0.5s ease-out both;
+}
+
+.prompt-path-node {
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.25s ease, border-color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease, opacity 0.3s ease;
+}
+
+.prompt-path-node::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(130deg, rgba(255, 255, 255, 0.08), transparent 32%);
+    opacity: 0.7;
+}
+
+.prompt-path-node--interactive:hover {
+    transform: translateY(-3px);
+}
+
+.prompt-path-node--active {
+    animation: promptPathActiveGlow 2.8s ease-in-out infinite;
+}
+
+.prompt-path-pulse {
+    animation: promptPathPulse 1.8s ease-in-out infinite;
+}
+
+.prompt-path-progress {
+    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.path-mini-base {
+    fill: none;
+    stroke: rgba(100, 116, 139, 0.34);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+}
+
+.path-mini-flow {
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 6 10;
+    animation: promptPathMiniFlow 2.2s linear infinite;
+    transition: filter 0.25s ease;
+}
+
+.prompt-path-card:hover .path-mini-flow {
+    animation-duration: 0.7s;
+    filter: drop-shadow(0 0 3px rgba(103, 232, 249, 0.65));
+}
+
+.prompt-path-step-dot {
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.prompt-path-card:hover .prompt-path-step-dot {
+    transform: translateY(-2px) scale(1.04);
+}
+
+.prompt-path-track {
+    fill: none;
+    stroke: rgba(100, 116, 139, 0.4);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-dasharray: 0.6 2.5;
+}
+
+.prompt-path-segment--upcoming .prompt-path-track {
+    stroke: rgba(71, 85, 105, 0.48);
+}
+
+.prompt-path-line {
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation: promptPathDraw 0.95s cubic-bezier(0.22, 0.8, 0.32, 1) forwards;
+}
+
+.prompt-path-flow {
+    fill: none;
+    stroke-width: 4.5;
+    stroke-linecap: round;
+    stroke-dasharray: 2 8;
+    opacity: 0.55;
+    animation: promptPathFlow 1.9s linear infinite;
+}
+
+.prompt-path-packet {
+    filter: drop-shadow(0 0 5px rgba(103, 232, 249, 0.9));
+}
+
+@keyframes promptPathFadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes promptPathDraw {
+    from {
+        stroke-dashoffset: 100;
+    }
+
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes promptPathFlow {
+    from {
+        stroke-dashoffset: 0;
+    }
+
+    to {
+        stroke-dashoffset: -20;
+    }
+}
+
+@keyframes promptPathMiniFlow {
+    from {
+        stroke-dashoffset: 0;
+    }
+
+    to {
+        stroke-dashoffset: -32;
+    }
+}
+
+@keyframes promptPathActiveGlow {
+
+    0%,
+    100% {
+        box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.22), 0 0 26px -6px rgba(34, 211, 238, 0.35);
+    }
+
+    50% {
+        box-shadow: 0 0 0 1px rgba(192, 132, 252, 0.35), 0 0 40px -4px rgba(34, 211, 238, 0.48);
+    }
+}
+
+@keyframes promptPathPulse {
+
+    0%,
+    100% {
+        opacity: 0.55;
+        transform: scale(0.85);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1.15);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .prompt-path-line,
+    .path-mini-flow,
+    .prompt-path-flow {
+        animation: none !important;
+    }
+
+    .prompt-path-line {
+        stroke-dashoffset: 0;
+    }
+
+    .prompt-path-flow,
+    .prompt-path-packet {
+        display: none;
+    }
+
+    .prompt-path-step,
+    .prompt-path-node--active,
+    .prompt-path-pulse {
+        animation: none !important;
+    }
+
+    .prompt-path-card,
+    .prompt-path-node,
+    .prompt-path-card:hover,
+    .prompt-path-card:hover .prompt-path-step-dot,
+    .prompt-path-node--interactive:hover {
+        transform: none;
+    }
+
+    .prompt-path-progress {
+        transition: none;
+    }
+}

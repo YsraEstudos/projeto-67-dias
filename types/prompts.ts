@@ -34,3 +34,17 @@ export interface PromptCategory {
   icon: string;
   order: number;
 }
+
+/**
+ * Caminho salvo dentro de uma pasta (categoria) de prompts.
+ * A ordem de `promptIds` é a ordem de execução e cada etapa pertence à pasta do caminho.
+ */
+export interface PromptPath {
+  id: string;
+  name: string;
+  description?: string;
+  categoryId: string;
+  promptIds: string[];
+  createdAt: number;
+  updatedAt: number;
+}

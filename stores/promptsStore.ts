@@ -2,9 +2,15 @@
  * Prompts Store - Prompts and categories with Firestore-first persistence
  */
 import { create } from 'zustand';
-import { Prompt, PromptCategory } from '../types';
+import { Prompt, PromptCategory, PromptPath } from '../types';
 import { writeToFirestore } from './firestoreSync';
 import { DEFAULT_PROMPTS, DEFAULT_PROMPT_CATEGORIES } from '../constants/defaultData';
+import {
+    dedupePromptIds,
+    detachPromptFromPathsOutsideCategory,
+    removePromptsFromPaths,
+    sanitizePromptPaths,
+} from '../utils/promptPaths';
 
 const STORE_KEY = 'p67_prompts_store';
 const PROMPTS_WRITE_DEBOUNCE_MS = 15000;
@@ -21,6 +27,7 @@ const deduplicateById = <T extends { id: string }>(items: T[]): T[] => {
 interface PromptsState {
     prompts: Prompt[];
     categories: PromptCategory[];
+    paths: PromptPath[];
     isLoading: boolean;
     _initialized: boolean;
 
@@ -39,16 +46,21 @@ interface PromptsState {
     deleteCategory: (id: string) => void;
     reorderCategories: (categories: PromptCategory[]) => void;
 
+    addPath: (path: PromptPath) => void;
+    updatePath: (id: string, updates: Partial<PromptPath>) => void;
+    deletePath: (id: string) => void;
+
     setLoading: (loading: boolean) => void;
 
     _syncToFirestore: () => void;
-    _hydrateFromFirestore: (data: { prompts: Prompt[]; categories: PromptCategory[] } | null) => void;
+    _hydrateFromFirestore: (data: { prompts: Prompt[]; categories: PromptCategory[]; paths?: PromptPath[] } | null) => void;
     _reset: () => void;
 }
 
 export const usePromptsStore = create<PromptsState>()((set, get) => ({
     prompts: [],
     categories: [],
+    paths: [],
     isLoading: true,
     _initialized: false,
 
@@ -70,16 +82,27 @@ export const usePromptsStore = create<PromptsState>()((set, get) => ({
     },
 
     updatePrompt: (id, updates) => {
-        set((state) => ({
-            prompts: state.prompts.map(p =>
-                p.id === id ? { ...p, ...updates, updatedAt: Date.now() } : p
-            )
-        }));
+        set((state) => {
+            const movedOutOfFolder = updates.category !== undefined
+                && state.prompts.some(p => p.id === id && p.category !== updates.category);
+
+            return {
+                prompts: state.prompts.map(p =>
+                    p.id === id ? { ...p, ...updates, updatedAt: Date.now() } : p
+                ),
+                paths: movedOutOfFolder && updates.category
+                    ? detachPromptFromPathsOutsideCategory(state.paths, id, updates.category)
+                    : state.paths,
+            };
+        });
         get()._syncToFirestore();
     },
 
     deletePrompt: (id) => {
-        set((state) => ({ prompts: state.prompts.filter(p => p.id !== id) }));
+        set((state) => ({
+            prompts: state.prompts.filter(p => p.id !== id),
+            paths: removePromptsFromPaths(state.paths, [id]),
+        }));
         get()._syncToFirestore();
     },
 
@@ -142,7 +165,10 @@ export const usePromptsStore = create<PromptsState>()((set, get) => ({
     },
 
     deleteCategory: (id) => {
-        set((state) => ({ categories: state.categories.filter(c => c.id !== id) }));
+        set((state) => ({
+            categories: state.categories.filter(c => c.id !== id),
+            paths: state.paths.filter(path => path.categoryId !== id),
+        }));
         get()._syncToFirestore();
     },
 
@@ -151,12 +177,88 @@ export const usePromptsStore = create<PromptsState>()((set, get) => ({
         get()._syncToFirestore();
     },
 
+    addPath: (path) => {
+        const { prompts, categories } = get();
+        const name = path.name.trim();
+        const categoryExists = categories.some(category => category.id === path.categoryId);
+        const validPromptIds = new Set(
+            prompts.filter(prompt => prompt.category === path.categoryId).map(prompt => prompt.id)
+        );
+        const promptIds = dedupePromptIds(path.promptIds).filter(id => validPromptIds.has(id));
+        if (!name || !categoryExists || promptIds.length === 0) return;
+
+        const now = Date.now();
+        const description = path.description?.trim();
+        const normalizedPath: PromptPath = {
+            id: path.id,
+            name,
+            ...(description ? { description } : {}),
+            categoryId: path.categoryId,
+            promptIds,
+            createdAt: path.createdAt || now,
+            updatedAt: now,
+        };
+
+        set((state) => ({
+            paths: [...state.paths.filter(existing => existing.id !== normalizedPath.id), normalizedPath]
+        }));
+        get()._syncToFirestore();
+    },
+
+    updatePath: (id, updates) => {
+        const { prompts, categories } = get();
+        let changed = false;
+
+        const nextPaths = get().paths.map((path) => {
+            if (path.id !== id) return path;
+
+            const requestedCategoryId = updates.categoryId ?? path.categoryId;
+            const categoryId = categories.some(category => category.id === requestedCategoryId)
+                ? requestedCategoryId
+                : path.categoryId;
+            const validPromptIds = new Set(
+                prompts.filter(prompt => prompt.category === categoryId).map(prompt => prompt.id)
+            );
+            const requestedPromptIds = updates.promptIds ?? path.promptIds;
+            const promptIds = dedupePromptIds(requestedPromptIds).filter(promptId => validPromptIds.has(promptId));
+            if (promptIds.length === 0) return path;
+
+            const rawName = updates.name !== undefined ? updates.name.trim() : path.name;
+            const name = rawName || path.name;
+            const description = updates.description !== undefined
+                ? updates.description.trim() || undefined
+                : path.description;
+
+            const nextPath: PromptPath = {
+                ...path,
+                ...updates,
+                name,
+                categoryId,
+                promptIds,
+                description,
+                updatedAt: Date.now(),
+            };
+            if (description === undefined) delete nextPath.description;
+            changed = true;
+            return nextPath;
+        });
+
+        if (!changed) return;
+        set({ paths: nextPaths });
+        get()._syncToFirestore();
+    },
+
+    deletePath: (id) => {
+        set((state) => ({ paths: state.paths.filter(path => path.id !== id) }));
+        get()._syncToFirestore();
+    },
+
     setLoading: (loading) => set({ isLoading: loading }),
 
     _syncToFirestore: () => {
-        const { prompts, categories, _initialized } = get();
+        const { prompts, categories, paths, _initialized } = get();
         if (_initialized) {
-            writeToFirestore(STORE_KEY, { prompts, categories }, PROMPTS_WRITE_DEBOUNCE_MS);
+            writeToFirestore(STORE_KEY, { prompts, categories, paths }, PROMPTS_WRITE_DEBOUNCE_MS);
         }
     },
 
@@ -164,10 +266,12 @@ export const usePromptsStore = create<PromptsState>()((set, get) => ({
         if (data) {
             const prompts = deduplicateById(data.prompts || []);
             const categories = deduplicateById(data.categories || []);
+            const paths = sanitizePromptPaths(data.paths ?? [], prompts, categories);
 
             set({
                 prompts,
                 categories,
+                paths,
                 isLoading: false,
                 _initialized: true
             });
@@ -183,6 +287,6 @@ export const usePromptsStore = create<PromptsState>()((set, get) => ({
     },
 
     _reset: () => {
-        set({ prompts: [], categories: [], isLoading: true, _initialized: false });
+        set({ prompts: [], categories: [], paths: [], isLoading: true, _initialized: false });
     }
 }));

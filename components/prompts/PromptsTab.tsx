@@ -20,10 +20,14 @@ import {
   Sparkles, Star, StarOff, FolderPlus, Image as ImageIcon, Edit2
 } from 'lucide-react';
 import { usePromptsStore } from '../../stores';
-import { Prompt, PromptCategory } from '../../types';
+import { Prompt, PromptCategory, PromptPath } from '../../types';
 import { VariableSelectorModal, parseVariables } from './VariableSelectorModal';
 import { categoryIcons, colorClasses } from './constants';
 import SortablePromptItem from './SortablePromptItem';
+import { PromptPathsSection } from './PromptPathsSection';
+import { PromptPathBuilderModal, type PromptPathSaveData } from './PromptPathBuilderModal';
+import { PromptPathViewerModal } from './PromptPathViewerModal';
+import { generateUUID } from '../../utils/uuid';
 
 // Lazy load components
 const MarkdownRenderer = React.lazy(() =>
@@ -40,23 +44,31 @@ const PromptsTab: React.FC = () => {
   const {
     prompts,
     categories,
+    paths,
     addPrompt,
     updatePrompt,
     deletePrompt,
     incrementCopyCount,
     toggleFavorite: togglePromptFavorite,
     addCategory,
-    reorderPrompts
+    reorderPrompts,
+    addPath,
+    updatePath,
+    deletePath,
   } = usePromptsStore(useShallow((state) => ({
     prompts: state.prompts,
     categories: state.categories,
+    paths: state.paths,
     addPrompt: state.addPrompt,
     updatePrompt: state.updatePrompt,
     deletePrompt: state.deletePrompt,
     incrementCopyCount: state.incrementCopyCount,
     toggleFavorite: state.toggleFavorite,
     addCategory: state.addCategory,
-    reorderPrompts: state.reorderPrompts
+    reorderPrompts: state.reorderPrompts,
+    addPath: state.addPath,
+    updatePath: state.updatePath,
+    deletePath: state.deletePath,
   })));
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -81,6 +93,8 @@ const PromptsTab: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPrompt, setEditingPrompt] = useState<Prompt | null>(null);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [pathBuilderState, setPathBuilderState] = useState<{ path: PromptPath | null; defaultCategoryId?: string } | null>(null);
+  const [viewingPathId, setViewingPathId] = useState<string | null>(null);
 
   // Image preview
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -248,6 +262,42 @@ const PromptsTab: React.FC = () => {
     setIsCategoryModalOpen(false);
   };
 
+  const openPathBuilder = useCallback((path: PromptPath | null) => {
+    const defaultCategoryId = selectedCategory !== 'all' && selectedCategory !== 'favorites'
+      ? selectedCategory
+      : undefined;
+    setPathBuilderState({ path, defaultCategoryId });
+  }, [selectedCategory]);
+
+  const handleSavePath = useCallback((data: PromptPathSaveData) => {
+    if (!pathBuilderState) return;
+
+    if (pathBuilderState.path) {
+      updatePath(pathBuilderState.path.id, data);
+    } else {
+      const now = Date.now();
+      addPath({
+        id: `path_${generateUUID()}`,
+        ...data,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    setPathBuilderState(null);
+  }, [pathBuilderState, updatePath, addPath]);
+
+  const handleDeletePath = useCallback((path: PromptPath) => {
+    if (!window.confirm(`Excluir o caminho "${path.name}"? Os prompts da pasta serão mantidos.`)) return;
+    deletePath(path.id);
+    setViewingPathId(previous => (previous === path.id ? null : previous));
+    setPathBuilderState(previous => (previous?.path?.id === path.id ? null : previous));
+  }, [deletePath]);
+
+  const handleEditPathFromViewer = useCallback((path: PromptPath) => {
+    setViewingPathId(null);
+    setPathBuilderState({ path });
+  }, []);
+
   // --- FILTERING ---
   const filteredPrompts = useMemo(() => {
     return prompts.filter(p => {
@@ -269,6 +319,27 @@ const PromptsTab: React.FC = () => {
   const isDndEnabled = selectedCategory !== 'all' && selectedCategory !== 'favorites' && !searchQuery;
 
   const getCategoryById = (id: string) => categories.find(c => c.id === id);
+  const selectedFolder = selectedCategory !== 'all' && selectedCategory !== 'favorites'
+    ? getCategoryById(selectedCategory)
+    : undefined;
+
+  const visiblePaths = useMemo(() => {
+    if (selectedCategory === 'favorites') return [];
+    const scopedPaths = selectedCategory === 'all'
+      ? paths
+      : paths.filter(path => path.categoryId === selectedCategory);
+    return [...scopedPaths].sort((first, second) => second.createdAt - first.createdAt);
+  }, [paths, selectedCategory]);
+
+  const viewingPath = viewingPathId
+    ? paths.find(path => path.id === viewingPathId) ?? null
+    : null;
+  const viewingPathPrompts = useMemo(() => {
+    if (!viewingPath) return [];
+    return viewingPath.promptIds
+      .map(promptId => prompts.find(prompt => prompt.id === promptId))
+      .filter((prompt): prompt is Prompt => Boolean(prompt));
+  }, [viewingPath, prompts]);
 
   return (
     <div className="space-y-6">
@@ -356,6 +427,38 @@ const PromptsTab: React.FC = () => {
             </button>
           );
         })}
+      </div>
+
+      {/* PATHS INSIDE FOLDERS */}
+      {selectedCategory !== 'favorites' && (
+        <PromptPathsSection
+          paths={visiblePaths}
+          prompts={prompts}
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onCreatePath={() => openPathBuilder(null)}
+          onCreatePrompt={() => { setEditingPrompt(null); setIsModalOpen(true); }}
+          onOpenPath={(path) => setViewingPathId(path.id)}
+          onEditPath={openPathBuilder}
+          onDeletePath={handleDeletePath}
+        />
+      )}
+
+      {/* PROMPTS LIST HEADER */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <Sparkles size={16} className="shrink-0 text-purple-400" />
+          <h4 className="truncate text-sm font-bold text-slate-200">
+            {selectedFolder
+              ? `Prompts em ${selectedFolder.name}`
+              : selectedCategory === 'favorites'
+                ? 'Prompts favoritos'
+                : 'Todos os prompts'}
+          </h4>
+        </div>
+        <span className="shrink-0 text-xs tabular-nums text-slate-500">
+          {filteredPrompts.length} {filteredPrompts.length === 1 ? 'prompt' : 'prompts'}
+        </span>
       </div>
 
       {/* PROMPTS LIST */}
@@ -537,6 +640,33 @@ const PromptsTab: React.FC = () => {
           />
         )
       }
+
+      {/* PROMPT PATH BUILDER MODAL */}
+      {pathBuilderState && (
+        <PromptPathBuilderModal
+          key={pathBuilderState.path?.id ?? 'new-prompt-path'}
+          path={pathBuilderState.path}
+          prompts={prompts}
+          categories={categories}
+          defaultCategoryId={pathBuilderState.defaultCategoryId}
+          onClose={() => setPathBuilderState(null)}
+          onSave={handleSavePath}
+        />
+      )}
+
+      {/* PROMPT PATH VIEWER MODAL */}
+      {viewingPath && viewingPathPrompts.length > 0 && (
+        <PromptPathViewerModal
+          key={`${viewingPath.id}:${viewingPath.promptIds.join('|')}`}
+          path={viewingPath}
+          prompts={viewingPathPrompts}
+          category={getCategoryById(viewingPath.categoryId)}
+          copiedPromptId={copiedId}
+          onCopyPrompt={handleCopyClick}
+          onEdit={handleEditPathFromViewer}
+          onClose={() => setViewingPathId(null)}
+        />
+      )}
     </div >
   );
 };
